@@ -46,7 +46,9 @@ export const milestones = pgTable("milestones", {
     .notNull()
     .references(() => phases.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
+  description: text("description"),
   weekNumber: text("week_number"), // e.g. "Week 01", "Capstone"
+
   order: integer("order").notNull(),
   status: text("status").notNull().default("not_started"), // not_started, in_progress, completed
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

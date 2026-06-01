@@ -2,8 +2,10 @@
 
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
+import { CommandPalette } from "@/components/layout/command-palette";
 import { useUiStore } from "@/stores/ui-store";
 import { cn } from "@/lib/utils";
+
 
 export default function DashboardLayout({
   children,
@@ -38,6 +40,10 @@ export default function DashboardLayout({
           </div>
         </main>
       </div>
+
+      {/* Global Command Palette */}
+      <CommandPalette />
     </div>
   );
 }
+
