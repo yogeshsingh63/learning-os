@@ -33,7 +33,7 @@ export async function parseFile(content: string, fileName: string): Promise<Pars
   }
 
   // If local parser succeeded but confidence is low, try AI fallback
-  if ((result.confidence || 0) < 70 && process.env.OPENAI_API_KEY) {
+  if ((result.confidence || 0) < 95 && process.env.OPENAI_API_KEY) {
     try {
       const aiResult = await parseWithAI(content, fileName);
       if (aiResult && (aiResult.confidence || 0) > (result.confidence || 0)) {
@@ -45,12 +45,12 @@ export async function parseFile(content: string, fileName: string): Promise<Pars
   }
 
   // If confidence remains low and no OpenAI API Key is configured, notify the user
-  if ((result.confidence || 0) < 70 && !process.env.OPENAI_API_KEY) {
+  if ((result.confidence || 0) < 95 && !process.env.OPENAI_API_KEY) {
     if (!result.warnings) {
       result.warnings = [];
     }
     result.warnings.push(
-      "Confidence is low. Configure OPENAI_API_KEY in .env.local to enable smart AI parsing, or use the interactive preview below to review, edit, and correct the parsed structure before saving."
+      "Confidence is low (less than 95%). Configure OPENAI_API_KEY in .env.local to enable smart AI parsing, or use the interactive preview below to review, edit, and correct the parsed structure before saving."
     );
   }
 
