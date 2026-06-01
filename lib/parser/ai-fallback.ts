@@ -89,61 +89,56 @@ export async function parseWithAI(content: string, fileName: string): Promise<Pa
       },
     });
 
-    const prompt = `You are a specialist parser. Your task is to extract a learning roadmap from the file named "${fileName}".
-Convert the structure into a single JSON object conforming strictly to this TypeScript schema:
+    const prompt = `Extract a structured learning roadmap from the HTML content below.
 
-interface ParsedResource {
-  title: string;
-  url: string;
-  type: string; // link, video, article, book, documentation
+CRITICAL RULES:
+1. Extract EVERY phase/section, milestone/week, topic, resource link (with full URL), and project.
+2. Resources MUST include the full href URL. Look for <a> tags with href attributes.
+3. Projects MUST include title, description, and tech stack chips/tags.
+4. Each milestone MUST have non-empty topics[], resources[], and projects[] arrays where data exists.
+5. Do NOT skip any content. Extract everything.
+
+OUTPUT FORMAT — a single JSON object matching this schema exactly:
+{
+  "title": "string — the roadmap title from h1",
+  "description": "string — subtitle/description text",
+  "emoji": "string — a relevant emoji for the topic",
+  "tags": ["string array of relevant technology tags"],
+  "phases": [
+    {
+      "title": "string — phase name without 'Phase 01' prefix",
+      "description": "string — week range like 'Weeks 1-3'",
+      "order": 1,
+      "color": "blue|indigo|purple|amber|emerald|rose|zinc",
+      "milestones": [
+        {
+          "title": "string — week/milestone title",
+          "weekNumber": "Week 01",
+          "order": 1,
+          "description": "string — optional why/description",
+          "topics": [
+            { "title": "string — topic name", "description": "optional detail" }
+          ],
+          "resources": [
+            { "title": "string — link text without emojis", "url": "https://full-url", "type": "video|documentation|book|article|link" }
+          ],
+          "projects": [
+            { "title": "string — project name", "description": "string — what to build", "techStack": ["tech1", "tech2"] }
+          ]
+        }
+      ]
+    }
+  ]
 }
 
-interface ParsedProject {
-  title: string;
-  description?: string;
-  techStack?: string[];
-}
+Respond ONLY with the JSON object. No markdown, no explanation, no code blocks.
 
-interface ParsedTopic {
-  title: string;
-  description?: string;
-  estimatedMinutes?: number;
-}
-
-interface ParsedMilestone {
-  title: string;
-  weekNumber?: string; // e.g. "Week 01"
-  order: number;
-  description?: string;
-  topics: ParsedTopic[];
-  projects: ParsedProject[];
-  resources: ParsedResource[];
-}
-
-interface ParsedPhase {
-  title: string;
-  description?: string;
-  order: number;
-  color?: string; // blue, indigo, purple, amber, emerald, rose, zinc
-  milestones: ParsedMilestone[];
-}
-
-interface ParsedRoadmap {
-  title: string;
-  description?: string;
-  emoji?: string;
-  tags?: string[];
-  phases: ParsedPhase[];
-}
-
-Respond ONLY with valid JSON. Do not include markdown code block formatting. Ensure all links are extracted correctly.
-Here is the file content:
----
+FILE CONTENT:
 ${content.substring(0, 40000)}
 `;
 
     const messages: { role: "system" | "user"; content: string }[] = [
-      { role: "system", content: "You parse raw web page content and text into structured roadmap JSON." },
+      { role: "system", content: "You are a JSON extraction engine. You parse HTML learning roadmaps and output structured JSON. You never skip resources, projects, or topics. You always include full URLs from href attributes. You respond with only valid JSON, no markdown formatting." },
       { role: "user", content: prompt },
     ];
 

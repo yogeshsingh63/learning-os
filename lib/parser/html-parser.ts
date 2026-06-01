@@ -69,7 +69,13 @@ export function parseHTML(htmlContent: string): ParsedRoadmap {
   let phaseOrder = 0;
 
   // We find all elements that could be phase-headers or container for week-cards
-  const targetElements = $(".phase-header, .weeks-grid, .week-card").toArray();
+  // Supports: systems/web3 (.week-card, .weeks-grid), python (.week-card), java (.wcard, .card-grid)
+  const targetElements = $(".phase-header, .weeks-grid, .card-grid, .week-card, .phase-section > .card-grid > [class*='wcard']").toArray().filter(el => {
+    const cls = $(el).attr('class') || '';
+    // Only include wcard containers (e.g. 'wcard p1'), not wcard-week/wcard-title children
+    if (cls.match(/\bwcard\b/) && (cls.includes('wcard-') )) return false;
+    return true;
+  });
 
   if (targetElements.length > 0) {
     targetElements.forEach((el) => {
@@ -127,10 +133,15 @@ export function parseHTML(htmlContent: string): ParsedRoadmap {
         };
         phases.push(currentPhase);
       } else {
-        // It's a weeks-grid or a week-card
-        const cards = $el.hasClass("week-card") 
+        // It's a weeks-grid, card-grid, or individual week-card/wcard
+        const isCard = $el.hasClass("week-card") || ($el.attr("class")?.match(/\bwcard\b/) && !$el.attr("class")?.includes("wcard-"));
+        const cards = isCard
           ? [$el] 
-          : $el.find(".week-card").toArray().map((c) => $(c));
+          : $el.find(".week-card").toArray().map((c) => $(c)).concat(
+              $el.find("[class*='wcard']").toArray()
+                .filter(c => $(c).attr('class')?.match(/\bwcard\b/) && !$(c).attr('class')?.includes('wcard-'))
+                .map(c => $(c))
+            );
 
         cards.forEach(($card) => {
           if (!currentPhase) {
@@ -143,24 +154,25 @@ export function parseHTML(htmlContent: string): ParsedRoadmap {
             phases.push(currentPhase);
           }
 
-          const weekNum = $card.find(".week-num").text().trim();
-          const weekTitle = $card.find(".week-title").text().trim();
+          const weekNum = ($card.find(".week-num").text() || $card.find(".week-eyebrow").text() || $card.find(".wcard-week").text()).trim();
+          const weekTitle = ($card.find(".week-title").text() || $card.find(".wcard-title").text()).trim();
           const terminalWhy = $card.find(".terminal-why").text().trim();
 
-          // Topics
+          // Topics — supports .topics-list (systems/web3/python) and .topics (java)
           const topics: ParsedTopic[] = [];
-          $card.find(".topics-list li").each((_, li) => {
+          $card.find(".topics-list li, .topics li").each((_, li) => {
             topics.push({
               title: $(li).text().trim(),
             });
           });
 
-          // Resources
+          // Resources — supports .resource-links (systems/web3), .res-link/.resources-grid (python), .res-pill/.res-list (java)
           const resources: ParsedResource[] = [];
-          $card.find(".resource-links a, .resource-link").each((_, a) => {
+          $card.find(".resource-links a, .resource-link, .resources-grid a, .res-link, .res-list a, .res-pill").each((_, a) => {
             const $a = $(a);
             const rawTitle = $a.text().trim();
             const url = $a.attr("href") || "";
+            if (!url || !rawTitle) return;
             resources.push({
               title: cleanEmoji(rawTitle),
               url,
@@ -168,16 +180,16 @@ export function parseHTML(htmlContent: string): ParsedRoadmap {
             });
           });
 
-          // Projects
+          // Projects — supports .project-banner (systems/web3), .project-block (python), .proj (java)
           const projects: ParsedProject[] = [];
-          const $proj = $card.find(".project-banner");
-          if ($proj.length > 0) {
-            let pTitle = $proj.find(".proj-title, .project-title").text().trim();
+          $card.find(".project-banner, .project-block, .proj").each((_, projEl) => {
+            const $proj = $(projEl);
+            let pTitle = ($proj.find(".proj-title, .project-title, .project-block-title, .proj-name").text()).trim();
             pTitle = cleanEmoji(pTitle).replace(/^project\s+\d+:\s*/i, "");
             
-            const pDesc = $proj.find(".proj-desc, .project-desc, .project-content p").text().trim();
+            const pDesc = ($proj.find(".proj-desc, .project-desc, .project-content p, .project-block-desc").text()).trim();
             const techStack: string[] = [];
-            $proj.find(".proj-chip, .stack-chip").each((_, chip) => {
+            $proj.find(".proj-chip, .stack-chip, .tech-chip, .chip").each((_, chip) => {
               techStack.push($(chip).text().trim());
             });
 
@@ -186,7 +198,7 @@ export function parseHTML(htmlContent: string): ParsedRoadmap {
               description: pDesc || undefined,
               techStack: techStack.length > 0 ? techStack : undefined,
             });
-          }
+          });
 
           currentPhase.milestones.push({
             title: cleanEmoji(weekTitle) || `Week ${currentPhase.milestones.length + 1}`,
